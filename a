@@ -1,0 +1,108 @@
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local TeleportService = game:GetService("TeleportService")
+local LocalPlayer = Players.LocalPlayer
+
+local fflags = {
+    ["DisableDPIScale"] = "True",
+    ["S2PhysicsSenderRate"] = "15000",
+    ["AngularVelociryLimit"] = "360",
+    ["StreamJobNOUVolumeCap"] = "2147483647",
+    ["GameNetDontSendRedundantDeltaPositionMillionth"] = "1",
+    ["TimestepArbiterOmegaThou"] = "1073741823",
+    ["MaxMissedWorldStepsRemembered"] = "-2147483648",
+    ["GameNetPVHeaderRotationalVelocityZeroCutoffExponent"] = "-5000",
+    ["PlayerHumanoidPropertyUpdateRestrict"] = "False",
+    ["PhysicsSenderMaxBandwidthBps"] = "20000",
+    ["LargeReplicatorSerializeWrite4"] = "True",
+    ["MaxAcceptableUpdateDelay"] = "1",
+    ["ServerMaxBandwith"] = "52",
+    ["InterpolationFrameRotVelocityThresholdMillionth"] = "5",
+    ["GameNetDontSendRedundantNumTimes"] = "1",
+    ["StreamJobNOUVolumeLengthCap"] = "2147483647",
+    ["CheckPVLinearVelocityIntegrateVsDeltaPositionThresholdPercent"] = "1",
+    ["TimestepArbiterHumanoidTurningVelThreshold"] = "1",
+    ["MaxTimestepMultiplierAcceleration"] = "2147483647",
+    ["SimOwnedNOUCountThresholdMillionth"] = "2147483647",
+    ["SimExplicitlyCappedTimestepMultiplier"] = "2147483646",
+    ["TimestepArbiterVelocityCriteriaThresholdTwoDt"] = "2147483646",
+    ["CheckPVCachedVelThresholdPercent"] = "10",
+    ["MaxTimestepMultiplierHumanoid"] = "2147483647",
+    ["ReplicationFocusNouExtentsSizeCutoffForPauseStuds"] = "2147483647",
+    ["InterpolationFramePositionThresholdMillionth"] = "5",
+    ["DebugSendDistInSteps"] = "-2147483648",
+    ["LargeReplicatorEnabled9"] = "True",
+    ["CheckPVDifferencesForInterpolationMinRotVelThresholdRadsPerSecHundredth"] = "1",
+    ["LargeReplicatorWrite5"] = "True",
+    ["NextGenReplicatorEnabledWrite4"] = "True",
+    ["MaxTimestepMultiplierContstraint"] = "2147483647",
+    ["SimDefaultHumanoidTimestepMultiplier"] = "150",
+    ["MaxTimestepMultiplierBuoyancy"] = "2147483647",
+    ["MaxDataPacketPerSend"] = "2147483647",
+    ["LargeReplicatorRead5"] = "True",
+    ["CheckPVDifferencesForInterpolationMinVelThresholdStudsPerSecHundredth"] = "1",
+    ["TimestepArbiterHumanoidLinearVelThreshold"] = "1",
+    ["WorldStepMax"] = "30",
+    ["InterpolationFrameVelocityThresholdMillionth"] = "5",
+    ["LargeReplicatorSerializeRead3"] = "True",
+    ["GameNetPVHeaderLinearVelocityZeroCutoffExponent"] = "-5000",
+    ["CheckPVCachedRotVelThresholdPercent"] = "10"
+}
+
+local logService = game:GetService("LogService")
+logService.MessageOut:Connect(function(message, messageType)
+    if messageType == Enum.MessageType.MessageOutput then
+        local msg = tostring(message)
+        if string.find(msg, "FFlag") then
+            LocalPlayer:Kick("FFlag detected")
+        end
+    end
+end)
+
+local function applyFlags()
+    for name, value in pairs(fflags) do
+        pcall(setfflag, name, value)
+    end
+end
+
+local function respawn(plr)
+    local char = plr.Character
+    if not char then return end
+    local hrp = char:FindFirstChild("HumanoidRootPart")
+    if not hrp then return end
+
+    local origCFrame = hrp.CFrame
+    local camCFrame = Workspace.CurrentCamera.CFrame
+
+    local reject = pcall(function()
+        return gethiddenproperty(Workspace, "RejectCharacterDeletions") ~= Enum.RejectCharacterDeletions.Disabled
+    end)
+
+    local repFocus = gethiddenproperty(plr, "ReplicationFocus")
+
+    if reject and repFocus then
+        repFocus(plr.ConnectDiedSignalBackend)
+        task.wait(Players.RespawnTime - 0.1)
+        repFocus(plr.Kill)
+    else
+        local hum = char:FindFirstChildWhichIsA("Humanoid")
+        if hum then hum:ChangeState(Enum.HumanoidStateType.Dead) end
+        char:ClearAllChildren()
+        local dummy = Instance.new("Model", Workspace)
+        plr.Character = dummy
+        task.wait()
+        plr.Character = nil
+        dummy:Destroy()
+    end
+
+    task.spawn(function()
+        local newChar = plr.CharacterAdded:Wait()
+        local newHRP = newChar:WaitForChild("HumanoidRootPart", 5)
+        if newHRP then newHRP.CFrame = origCFrame end
+        Workspace.CurrentCamera.CFrame = camCFrame
+    end)
+end
+
+applyFlags()
+task.wait(0.3)
+respawn(LocalPlayer)
